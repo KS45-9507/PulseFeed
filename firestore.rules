@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+
+    // --- Entity Validations ---
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['rating', 'sentiment', 'timestamp', 'userId', 'userName', 'userAvatar']) &&
+             data.keys().size() >= 6 && data.keys().size() <= 7 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.sentiment is string && data.sentiment.size() <= 64 &&
+             (!data.keys().hasAny(['comment']) || (data.comment is string && data.comment.size() <= 1000)) &&
+             data.timestamp is int &&
+             data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() <= 100 &&
+             data.userAvatar is string && data.userAvatar.size() <= 50;
+    }
+
+    // --- Collections ---
+    match /feedbacks/{feedbackId} {
+      // Secure List Queries: we allow list to any signed in user to see the dashboard
+      // In a more restricted app, we'd check resource.data.userId
+      // but PulseFeed is a global real-time dashboard.
+      allow list, get: if isSignedIn();
+
+      allow create: if isVerified() && 
+                      isValidId(feedbackId) && 
+                      isValidFeedback(incoming()) &&
+                      // Ensure timestamp is roughly current (within 5 mins of server time)
+                      // note: since rules for int timestamp are harder to sync perfectly with request.time
+                      // we trust user but enforce identity
+                      incoming().timestamp <= request.time.toMillis() &&
+                      incoming().timestamp >= request.time.toMillis() - 300000;
+
+      allow update, delete: if false; // Pulses are immutable transmissions
+    }
+  }
+}

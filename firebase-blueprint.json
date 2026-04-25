@@ -1,0 +1,25 @@
+{
+  "entities": {
+    "Feedback": {
+      "title": "Feedback",
+      "description": "User submitted feedback with ratings and sentiments",
+      "type": "object",
+      "properties": {
+        "rating": { "type": "integer", "description": "Rating from 1 to 5" },
+        "sentiment": { "type": "string", "description": "Qualitative vector (e.g., Elegant, Fast)" },
+        "comment": { "type": "string", "description": "Optional user feedback comment" },
+        "timestamp": { "type": "integer", "description": "Server timestamp of submission" },
+        "userId": { "type": "string", "description": "UID of the user who submitted" },
+        "userName": { "type": "string", "description": "Display name of the user" },
+        "userAvatar": { "type": "string", "description": "Avatar character or URL" }
+      },
+      "required": ["rating", "sentiment", "timestamp", "userId", "userName", "userAvatar"]
+    }
+  },
+  "firestore": {
+    "feedbacks/{feedbackId}": {
+      "schema": "Feedback",
+      "description": "Collection of global feedbacks"
+    }
+  }
+}
